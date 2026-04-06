@@ -62,23 +62,40 @@ int main() {
     table.setCell(0, 1, "asdadasdasd");
     table.setCell(0, 2, "4545");
     table.setCell(0, 5, "frfrfrf");
+    table.setCell(0, 10, "herdllo");
     table.setCell(1, 0, "123");
     table.setCell(1, 1, "eeeee");
+    table.setCell(2, 1, "eeeee");
+    table.setCell(3, 1, "eeeee");
+    table.setCell(4, 1, "eeeee");
+    table.setCell(5, 1, "eeeee");
+    table.setCell(6, 1, "eeeee");
+    table.setCell(7, 1, "eeeee");
+    table.setCell(8, 1, "eeeee");
+    table.setCell(9, 1, "eeeee");
+    table.setCell(10, 1, "eeeee");
+    table.setCell(11, 1, "eeeee");
+    table.setCell(12, 1, "eeeee");
+    table.setCell(13, 1, "eeeee");
+    table.setCell(14, 1, "eeeee");
+    clear();
+    table.render();
+    refresh();
     while ((ch = getch()) != 27) {
-        clear();
         if (ch == KEY_RIGHT) {
-            // board.move(1);
+            table.selected_x++;
         } else if (ch == KEY_LEFT) {
-            // board.move(3);
+            table.selected_x--;
         } else if (ch == KEY_DOWN) {
-            // board.move(0);
+            table.selected_y++;
         } else if (ch == KEY_UP) {
-            // board.move(2);
+            table.selected_y--;
         } else if (ch == KEY_BACKSPACE) {
             // board.erase();
-        } else if (ch == 'd') {
-            addstr("Hell");
+        } else if (ch == 'I') {
+            table.setCell(table.selected_y, table.selected_x, "banana");
         }
+        clear();
         table.render();
         refresh();
     }
