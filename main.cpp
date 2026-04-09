@@ -1,47 +1,29 @@
-// #include "engine.hpp"
-// #include <unistd.h>
-// #include <termios.h>
-// #include <sys/ioctl.h>
-// #include <cstdio>
-// #include <cstdlib>
-
-// termios oldt;
-// std::string original_color;
-
-// void start() {
-//     tcgetattr(STDIN_FILENO, &oldt);
-//     original_color = "\033[0m";
-//     termios newt = oldt;
-//     newt.c_lflag &= ~(ICANON | ECHO);
-//     tcsetattr(STDIN_FILENO, TCSANOW, &newt);
-// }
-
-
-// void exit() {
-//     tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
-//     std::cout << "\033[0m";
-//     std::cout << "\033[2J\033[H";
-//     std::system("clear");
-//     std::cout.flush();
-//     std::exit(0);
-// }
+//
+//
+//     _____            _  __   __
+//    /  ___|          | | \ \ / /
+//    \ `--.  ___  __ _| |  \ V / 
+//     `--. \/ _ \/ _` | |  /   \ 
+//    /\__/ /  __/ (_| | | / /^\ \
+//    \____/ \___|\__,_|_| \/   \/
+//                                
+//
+//       _____            __   _  __
+//      / ___/___  ____ _/ /  | |/ /
+//      \__ \/ _ \/ __ `/ /   |   / 
+//     ___/ /  __/ /_/ / /   /   |  
+//    /____/\___/\__,_/_/   /_/|_|  
+//                                  
+//
+//      ____             _  __  __
+//     / ___|  ___  __ _| | \ \/ /
+//     \___ \ / _ \/ _` | |  \  / 
+//      ___) |  __/ (_| | |  /  \ 
+//     |____/ \___|\__,_|_| /_/\_\
+//                                
+// If you see '=' anywhere, RUN
 
 
-// int main(int argc, char *argv[]) {
-//     start();
-
-//     char c;
-//     std::cout << "\033[J\033[H";
-//     while(1) {
-//         c = getchar();
-//         std::cout << c;
-//         if (c == 27) {exit();}
-//     }
-    
-
-//     exit();
-//     return 0;
-// }
 #include <locale.h>
 #include <ncursesw/curses.h>
 #include "engine.hpp"
@@ -50,16 +32,12 @@
 int main() {
     init();
 
-    init_pair(1, COLOR_WHITE, -1);
-    init_pair(2, COLOR_BLACK, COLOR_WHITE);
-    init_pair(3, COLOR_BLACK, COLOR_GREEN);
-    init_pair(4, COLOR_GREEN, -1);
     int ch;
     refresh();
 
     Table table;
     table.setCell(0, 0, "hhh");
-    table.setCell(0, 1, "asdadasdasd");
+    table.setCell(0, 1, "as");
     table.setCell(0, 2, "4545");
     table.setCell(0, 5, "frfrfrf");
     table.setCell(0, 10, "herdllo");
@@ -82,21 +60,29 @@ int main() {
     table.render();
     refresh();
     while ((ch = getch()) != 27) {
+        table.prev_x = table.sel_x;
+        table.prev_y = table.sel_y;
         if (ch == KEY_RIGHT) {
-            table.selected_x++;
+            table.sel_x++;
         } else if (ch == KEY_LEFT) {
-            table.selected_x--;
+            table.sel_x--;
+            if (table.sel_x < 0) {
+                table.sel_x = 0;
+            }
         } else if (ch == KEY_DOWN) {
-            table.selected_y++;
+            table.sel_y++;
         } else if (ch == KEY_UP) {
-            table.selected_y--;
+            table.sel_y--;
+            if (table.sel_y < 0) {
+                table.sel_y = 0;
+            }
         } else if (ch == KEY_BACKSPACE) {
             // board.erase();
-        } else if (ch == 'I') {
-            table.setCell(table.selected_y, table.selected_x, "banana");
+        } else if (ch == 'f') {
+            table.setCell(table.sel_y, table.sel_x, "qweqqweq");
         }
-        clear();
-        table.render();
+        // clear();
+        table.derolok();
         refresh();
     }
     exit();
