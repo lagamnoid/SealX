@@ -26,7 +26,7 @@
 
 #include <locale.h>
 #include <ncursesw/curses.h>
-#include "engine.hpp"
+#include "table.hpp"
 
 
 int main() {
@@ -57,32 +57,12 @@ int main() {
     table.setCell(13, 1, "eeeee");
     table.setCell(14, 1, "eeeee");
     clear();
-    table.render();
+    table.renderAll();
     refresh();
     while ((ch = getch()) != 27) {
-        table.prev_x = table.sel_x;
-        table.prev_y = table.sel_y;
-        if (ch == KEY_RIGHT) {
-            table.sel_x++;
-        } else if (ch == KEY_LEFT) {
-            table.sel_x--;
-            if (table.sel_x < 0) {
-                table.sel_x = 0;
-            }
-        } else if (ch == KEY_DOWN) {
-            table.sel_y++;
-        } else if (ch == KEY_UP) {
-            table.sel_y--;
-            if (table.sel_y < 0) {
-                table.sel_y = 0;
-            }
-        } else if (ch == KEY_BACKSPACE) {
-            // board.erase();
-        } else if (ch == 'f') {
-            table.setCell(table.sel_y, table.sel_x, "qweqqweq");
-        }
-        // clear();
-        table.derolok();
+        table.update();
+        table.readInput(ch);
+        table.render();
         refresh();
     }
     exit();
