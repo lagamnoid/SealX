@@ -1,11 +1,11 @@
 #pragma once
-#include <locale.h>
 #include <ncursesw/curses.h>
-#include <stdlib.h>
 #include <string>
 #include <vector>
 #include <cmath>
 #include <numeric>
+#include <unordered_map>
+#include <functional>
 #include "utils.hpp"
 
 
@@ -21,10 +21,16 @@ const auto COLOR_ALT_ALT = COLOR_PAIR(6);
 const auto COLOR_INVERT = COLOR_PAIR(7);
 
 
+enum Mode {
+    NORMAL,
+    INSERT,
+    COMMAND
+};
+
+
 class Table {
 private:
     std::vector<std::vector<std::string>> data = {{""}};
-public:
     int rows, cols;
     int sel_y = 0;
     int sel_x = 0;
@@ -34,13 +40,53 @@ public:
     int offset_x = 5;
     int scroll_y = 0;
     int scroll_x = 0;
+    int ins_cursor = 0;
+    std::string ins_content = "";
     int fits = std::floor((cols - offset_x)/ cell_width) - 1;
+    enum Mode mode = NORMAL;
+    bool redraw = false;
+    std::unordered_map<enum Mode, std::unordered_map<int, std::function<void()>>> keybinds = {
+        {NORMAL, 
+            {
+                {KEY_RIGHT, [this]() {this->arrow_right(); }},
+                {KEY_LEFT, [this]() {this->arrow_left(); }},
+                {KEY_UP, [this]() {this->arrow_up(); }},
+                {KEY_DOWN, [this]() {this->arrow_down(); }},
+                {'i', [this]() {this->mode = INSERT; ins_content = inBounds(sel_y, sel_x) ? data[sel_y][sel_x] : "";}},
+                {27, []() {exit(); }},
+                {KEY_ENTER, [this]() {this->arrow_down(); }},
+                {'0', [this]() {this->sel_x = 0; arrow_left();}},
+                {'$', [this]() {this->sel_x = fits + scroll_x - 1; }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }}
+            }
+        },
+        {INSERT,
+            {
+                {KEY_RIGHT, [this]() {this->ins_right(); }},
+                {KEY_LEFT, [this]() {this->ins_left(); }},
+                {KEY_UP, [this]() {this->confirmInsert(); arrow_up(); }},
+                {KEY_DOWN, [this]() {this->confirmInsert(); arrow_down(); }},
+                {27, [this]() {this->confirmInsert(); }},
+                {KEY_ENTER, [this]() {this->confirmInsert(); }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }},
+                {'|', [this]() {this->mode = INSERT; }}
+            }
+        }
+    };
+public:
 
     Table() {getmaxyx(stdscr, rows, cols);}
-
-    std::string getCell(int y, int x) {
-        return data[y][x];
-    }
 
     std::string pad_right(const std::string& s, const int& len) {
         return s + std::string(len - s.length(), FILL_CHAR);
@@ -57,18 +103,6 @@ public:
         return std::string(p_left, FILL_CHAR) + s + std::string(p_right, FILL_CHAR);
     }
 
-    std::string repeatChar(const char& c, const int& times) {
-        if (times < 0) return std::string(1, '=');
-        return std::string(times, c);
-    }
-
-    std::string repeatString(const std::string& s, const int& n) {
-        std::string s1 = s;      
-        for (int i = 1; i < n; i++)
-            s1 += s;
-        return s1;
-    }
-
     void setCell(int y, int x, std::string value) {
         while (y >= data.size()) {
             data.push_back(std::vector<std::string> {});
@@ -79,14 +113,24 @@ public:
         data[y][x] = value;
     }
 
+    bool inBounds(int y, int x) {
+        return (y >= data.size() || x >= data[y].size());
+    }
+
     std::string cellView(int y, int x) {
-        if (y >= data.size() || x >= data[y].size()) {
+        if ((inBounds(y, x)) && (mode != INSERT)) {
             return repeatChar(' ', cell_width);
         }
-        if (data[y][x].length() > cell_width) {
+        std::string text;
+        if (mode == INSERT) {
+            text = ins_content;
+        } else {
+            text = data[y][x];
+        }
+        if (text.length() > cell_width) {
             return repeatChar('.', cell_width);
         }
-        return pad_right(data[y][x], cell_width);
+        return pad_right(text, cell_width);
     }
 
     void update() {
@@ -95,42 +139,78 @@ public:
         fits = std::floor((cols - offset_x)/ cell_width);
     }
 
-    void readInput(int ch) {
-        if (ch == KEY_RIGHT) {
-            sel_x++;
-            if (sel_x - scroll_x >= fits) {
-                scroll_x++;
-                renderAll();
-            }
-        } else if (ch == KEY_LEFT) {
-            sel_x--;
-            if (sel_x < 0) {
-                sel_x = 0;
-            }
-            if (sel_x - scroll_x < 0) {
-                scroll_x--;
-                renderAll();
-            }
-        } else if (ch == KEY_DOWN) {
-            sel_y++;
-            if (sel_y - scroll_y >= rows - offset_y) {
-                scroll_y++;
-                renderAll();
-            }
-        } else if (ch == KEY_UP) {
-            sel_y--;
-            if (sel_y < 0) {
-                sel_y = 0;
-            }
-            if (sel_y - scroll_y < 0) {
-                scroll_y--;
-                renderAll();
-            }
-        } else if (ch == KEY_BACKSPACE) {
-            // 
-        } else if (ch == 'f') {
-            setCell(sel_y, sel_x, "qweqqweq");
+    void arrow_right() {
+        sel_x++;
+    }
+
+    void arrow_left() {
+        if (sel_x > 0) sel_x--;
+    }
+
+    void arrow_up() {
+        if (sel_y > 0) sel_y--;
+    }
+
+    void arrow_down() {
+        sel_y++;
+    }
+
+    void updateScroll() {
+        if (sel_x - scroll_x >= fits) {
+            scroll_x -= fits - (sel_x - scroll_x) - 1;
+            redraw = true;
         }
+        if (sel_x - scroll_x < 0) {
+            scroll_x -= 0 - (sel_x - scroll_x);
+            redraw = true;
+        }
+        if (sel_y - scroll_y < 0) {
+            scroll_y -= 0 - (sel_y - scroll_y);
+            redraw = true;
+        }
+        if (sel_y - scroll_y >= rows - offset_y) {
+            scroll_y -= rows - offset_y - (sel_y - scroll_y) - 1;
+            redraw = true;
+        }
+    }
+
+    void ins_right() {
+        ins_cursor++;
+        if (ins_cursor > ins_content.length() - 1) {
+            ins_cursor = ins_content.length() - 1;
+        }
+    }
+
+    void ins_left() {
+        ins_cursor--;
+        if (ins_cursor < 0) {
+            ins_cursor = 0;
+        }
+    }
+
+    void typeChar(char c) {
+        ins_content.insert(ins_content.begin() + ins_cursor, c);
+        ins_cursor++;
+    }
+
+    void confirmInsert() {
+        setCell(sel_y, sel_x, ins_content);
+        ins_content = "";
+        ins_cursor = 0; 
+        mode = NORMAL;
+    }
+
+    void readInput(int ch) {
+        if (keybinds[mode].count(ch)) {
+            keybinds[mode][ch]();
+        } else {
+            if (mode == INSERT) {
+                typeChar((char)ch);
+            }
+        }
+        // } else if (ch == 'f') {
+        //     setCell(sel_y, sel_x, "qweqqweq");
+        // }
     }
 
     void renderColNames() {
@@ -150,9 +230,13 @@ public:
     void renderStatus() {
         move(0, 0);
         clrtoeol();
-        printw("[lohman.csv]: {Sheet 1}    (%s%d)", decToAZ(sel_x + 1).c_str(), sel_y);
+        printw("[Project 1]: {sheet1.csv}    (%s%d)", decToAZ(sel_x + 1).c_str(), sel_y);
         move(1, 0);
         clrtoeol();
+        if (mode == INSERT) {
+            addstr(ins_content.c_str());
+            return;
+        } 
         if (sel_y >= data.size() || sel_x >= data[sel_y].size()) {
             return;
         }
@@ -179,6 +263,11 @@ public:
     }
 
     void render() {
+        if (redraw) {
+            renderAll();
+            redraw = false;
+            return;
+        }
         renderMisc();
         renderCell(sel_y, sel_x);
         renderCell(prev_y, prev_x);
@@ -190,9 +279,14 @@ public:
         if (x == sel_x && y == sel_y) {
             attron(COLOR_SELECT);
         }
-        mvprintw(y + offset_y - scroll_y, (x-scroll_x)*cell_width + offset_x, "%s", cellView(y, x).c_str());
+        move(y + offset_y - scroll_y, (x-scroll_x)*cell_width + offset_x);
+        addstr(cellView(y, x).c_str());
         if (x == sel_x && y == sel_y) {
             attron(COLOR_NORMAL);
+            if (mode == INSERT) {
+                move(y + offset_y - scroll_y, (x-scroll_x)*cell_width + offset_x + ins_cursor);
+                curs_set(1);
+            } else curs_set(0);
         }
     }
  
@@ -200,39 +294,10 @@ public:
         renderMisc();
         for (int y = 0; y < rows - offset_y; y++) {
             for (int x = 0; x < fits; x++) {
-                renderCell(y, x);
+                renderCell(scroll_y + y, scroll_x + x);
             }
             addstr("\n");
         }
     }
 
 };
-
-
-void init() {
-    setlocale(LC_ALL, "");
-    initscr();
-    use_default_colors();
-    start_color();
-    cbreak();
-    noecho();
-    keypad(stdscr, TRUE);
-    curs_set(0);
-    set_escdelay(10);
-    init_pair(1, COLOR_WHITE, -1);
-    // init_pair(2, COLOR_BLACK, COLOR_WHITE);
-    init_pair(2, COLOR_BLACK, COLOR_CYAN);
-    init_pair(3, COLOR_WHITE, COLOR_RED);
-    init_pair(4, COLOR_BLACK, COLOR_MAGENTA);
-    init_pair(5, COLOR_BLACK, COLOR_GREEN);
-    init_pair(6, COLOR_BLACK, COLOR_YELLOW);
-    init_pair(6, COLOR_BLACK, COLOR_WHITE);
-    refresh();
-}
-
-
-void exit() {
-    clear();
-    endwin();
-    std::exit(0);
-}

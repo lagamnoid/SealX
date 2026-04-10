@@ -60,9 +60,12 @@ int main() {
     table.update();
     table.renderAll();
     refresh();
-    while ((ch = getch()) != 27) {
+    // while ((ch = getch()) != 27) {
+    while (1) {
+        ch = getch();
         table.update();
         table.readInput(ch);
+        table.updateScroll();
         table.render();
         refresh();
     }
