@@ -16,6 +16,9 @@ const auto COLOR_NORMAL = COLOR_PAIR(1);
 const auto COLOR_SELECT = COLOR_PAIR(2);
 const auto COLOR_ERROR = COLOR_PAIR(3);
 const auto COLOR_MESSAGE = COLOR_PAIR(4);
+const auto COLOR_ALT = COLOR_PAIR(5);
+const auto COLOR_ALT_ALT = COLOR_PAIR(6);
+const auto COLOR_INVERT = COLOR_PAIR(7);
 
 
 class Table {
@@ -25,10 +28,12 @@ public:
     int rows, cols;
     int sel_y = 0;
     int sel_x = 0;
-    int prev_y = 0;
-    int prev_x = 0;
-    int offset_y = 1;
+    int prev_x = sel_x;
+    int prev_y = sel_y;
+    int offset_y = 3;
     int offset_x = 5;
+    int scroll_y = 0;
+    int scroll_x = 0;
     int fits = std::floor((cols - offset_x)/ cell_width) - 1;
 
     Table() {getmaxyx(stdscr, rows, cols);}
@@ -93,17 +98,33 @@ public:
     void readInput(int ch) {
         if (ch == KEY_RIGHT) {
             sel_x++;
+            if (sel_x - scroll_x >= fits) {
+                scroll_x++;
+                renderAll();
+            }
         } else if (ch == KEY_LEFT) {
             sel_x--;
             if (sel_x < 0) {
                 sel_x = 0;
             }
+            if (sel_x - scroll_x < 0) {
+                scroll_x--;
+                renderAll();
+            }
         } else if (ch == KEY_DOWN) {
             sel_y++;
+            if (sel_y - scroll_y >= rows - offset_y) {
+                scroll_y++;
+                renderAll();
+            }
         } else if (ch == KEY_UP) {
             sel_y--;
             if (sel_y < 0) {
                 sel_y = 0;
+            }
+            if (sel_y - scroll_y < 0) {
+                scroll_y--;
+                renderAll();
             }
         } else if (ch == KEY_BACKSPACE) {
             // 
@@ -113,42 +134,70 @@ public:
     }
 
     void renderColNames() {
-        move(0, offset_x);
+        move(2, offset_x);
         clrtoeol();
+        attron(COLOR_SELECT);
         for (int i = 0; i < fits; i++) {
-            addstr((pad_center(decToAZ(i+1), cell_width)).c_str());
+            if (i + scroll_x == sel_x) {
+                attron(COLOR_NORMAL);
+            }
+            addstr((pad_center(decToAZ(i + 1 + scroll_x), cell_width)).c_str());
+            attron(COLOR_SELECT);
         }
+        attron(COLOR_NORMAL);
+    }
+
+    void renderStatus() {
+        move(0, 0);
+        clrtoeol();
+        printw("[lohman.csv]: {Sheet 1}    (%s%d)", decToAZ(sel_x + 1).c_str(), sel_y);
+        move(1, 0);
+        clrtoeol();
+        if (sel_y >= data.size() || sel_x >= data[sel_y].size()) {
+            return;
+        }
+        addstr(data[sel_y][sel_x].c_str());
     }
 
     void renderRowNumbers() {
+        attron(COLOR_SELECT);
+        int len = std::to_string(scroll_y+cols-offset_y).length();
         for (int i = 0; i < rows - offset_y; i++) {
-            mvprintw(i + offset_y, 0, "%s", pad_right(std::to_string(i), 5).c_str());
-            
+            if (i + scroll_y == sel_y) {
+                attron(COLOR_NORMAL);
+            }
+            mvprintw(i + offset_y, 0, "%s", pad_left(std::to_string(i+scroll_y), len).c_str());
+            attron(COLOR_SELECT);
         }
+        attron(COLOR_NORMAL);
+    }
+
+    void renderMisc() {
+        renderStatus();
+        renderColNames();
+        renderRowNumbers();
     }
 
     void render() {
-        renderColNames();
-        renderRowNumbers();
+        renderMisc();
         renderCell(sel_y, sel_x);
         renderCell(prev_y, prev_x);
-        fits = std::floor((cols - offset_x)/ cell_width) - 1;
     }
 
     void renderCell(int y, int x) {
-        if (x >= fits) return;
+        if (x - scroll_x >= fits || x < scroll_x)return;
 
         if (x == sel_x && y == sel_y) {
             attron(COLOR_SELECT);
         }
-        mvprintw(y + offset_y, x*cell_width + offset_x, "%s", cellView(y, x).c_str());
+        mvprintw(y + offset_y - scroll_y, (x-scroll_x)*cell_width + offset_x, "%s", cellView(y, x).c_str());
         if (x == sel_x && y == sel_y) {
             attron(COLOR_NORMAL);
         }
     }
  
     void renderAll() {
-        // renderColNames();
+        renderMisc();
         for (int y = 0; y < rows - offset_y; y++) {
             for (int x = 0; x < fits; x++) {
                 renderCell(y, x);
@@ -172,9 +221,12 @@ void init() {
     set_escdelay(10);
     init_pair(1, COLOR_WHITE, -1);
     // init_pair(2, COLOR_BLACK, COLOR_WHITE);
-    init_pair(2, COLOR_BLACK, COLOR_BLUE);
-    init_pair(3, COLOR_BLACK, COLOR_RED);
+    init_pair(2, COLOR_BLACK, COLOR_CYAN);
+    init_pair(3, COLOR_WHITE, COLOR_RED);
     init_pair(4, COLOR_BLACK, COLOR_MAGENTA);
+    init_pair(5, COLOR_BLACK, COLOR_GREEN);
+    init_pair(6, COLOR_BLACK, COLOR_YELLOW);
+    init_pair(6, COLOR_BLACK, COLOR_WHITE);
     refresh();
 }
 

@@ -57,6 +57,7 @@ int main() {
     table.setCell(13, 1, "eeeee");
     table.setCell(14, 1, "eeeee");
     clear();
+    table.update();
     table.renderAll();
     refresh();
     while ((ch = getch()) != 27) {
