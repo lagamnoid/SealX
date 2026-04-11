@@ -7,9 +7,9 @@
 #include <unordered_map>
 #include <functional>
 #include "utils.hpp"
+#include "insert_buffer.hpp"
 
 
-const char FILL_CHAR = ' ';
 const int MIN_WIDTH = 5;
 const int cell_width = 10;
 const auto COLOR_NORMAL = COLOR_PAIR(1);
@@ -24,7 +24,8 @@ const auto COLOR_INVERT = COLOR_PAIR(7);
 enum Mode {
     NORMAL,
     INSERT,
-    COMMAND
+    COMMAND,
+    VISUAL
 };
 
 
@@ -40,24 +41,29 @@ private:
     int offset_x = 5;
     int scroll_y = 0;
     int scroll_x = 0;
-    int ins_cursor = 0;
-    std::string ins_content = "";
     int fits = std::floor((cols - offset_x)/ cell_width) - 1;
     enum Mode mode = NORMAL;
+    InsertBuffer ins_buf;
     bool redraw = false;
     std::unordered_map<enum Mode, std::unordered_map<int, std::function<void()>>> keybinds = {
         {NORMAL, 
             {
+                {KEY_RESIZE, [this]() {this->resize(); }},
                 {KEY_RIGHT, [this]() {this->arrow_right(); }},
                 {KEY_LEFT, [this]() {this->arrow_left(); }},
                 {KEY_UP, [this]() {this->arrow_up(); }},
                 {KEY_DOWN, [this]() {this->arrow_down(); }},
-                {'i', [this]() {this->mode = INSERT; ins_content = inBounds(sel_y, sel_x) ? data[sel_y][sel_x] : "";}},
+                {'l', [this]() {this->arrow_right(); }},
+                {'h', [this]() {this->arrow_left(); }},
+                {'k', [this]() {this->arrow_up(); }},
+                {'j', [this]() {this->arrow_down(); }},
+                {'i', [this]() {this->modeToInsert(); }},
+                {'I', [this]() {this->modeToInsert(); ins_buf.reset();}},
                 {27, []() {exit(); }},
                 {KEY_ENTER, [this]() {this->arrow_down(); }},
                 {'0', [this]() {this->sel_x = 0; arrow_left();}},
                 {'$', [this]() {this->sel_x = fits + scroll_x - 1; }},
-                {'|', [this]() {this->mode = INSERT; }},
+                {'#', [this]() {this->sel_y = 0; arrow_up(); }},
                 {'|', [this]() {this->mode = INSERT; }},
                 {'|', [this]() {this->mode = INSERT; }},
                 {'|', [this]() {this->mode = INSERT; }},
@@ -67,15 +73,16 @@ private:
         },
         {INSERT,
             {
-                {KEY_RIGHT, [this]() {this->ins_right(); }},
-                {KEY_LEFT, [this]() {this->ins_left(); }},
+                {KEY_RESIZE, [this]() {this->resize(); }},
+                {KEY_RIGHT, [this]() {this->ins_buf.right(); }},
+                {KEY_LEFT, [this]() {this->ins_buf.left(); }},
                 {KEY_UP, [this]() {this->confirmInsert(); arrow_up(); }},
                 {KEY_DOWN, [this]() {this->confirmInsert(); arrow_down(); }},
                 {27, [this]() {this->confirmInsert(); }},
                 {KEY_ENTER, [this]() {this->confirmInsert(); }},
-                {'|', [this]() {this->mode = INSERT; }},
-                {'|', [this]() {this->mode = INSERT; }},
-                {'|', [this]() {this->mode = INSERT; }},
+                {KEY_BACKSPACE, [this]() {this->ins_buf.deleteBefore(); }},
+                {KEY_DC, [this]() {this->ins_buf.deleteAfter(); }},
+                {KEY_ENTER, [this]() {this->confirmInsert(); }},
                 {'|', [this]() {this->mode = INSERT; }},
                 {'|', [this]() {this->mode = INSERT; }},
                 {'|', [this]() {this->mode = INSERT; }},
@@ -88,21 +95,6 @@ public:
 
     Table() {getmaxyx(stdscr, rows, cols);}
 
-    std::string pad_right(const std::string& s, const int& len) {
-        return s + std::string(len - s.length(), FILL_CHAR);
-    }
-
-    std::string pad_left(const std::string& s, const int& len) {
-        return std::string(len - s.length(), FILL_CHAR) + s;
-    }
-
-    std::string pad_center(const std::string& s, int len) {
-        int p_total = len - s.length();
-        int p_left = p_total / 2;
-        int p_right = p_total - p_left;
-        return std::string(p_left, FILL_CHAR) + s + std::string(p_right, FILL_CHAR);
-    }
-
     void setCell(int y, int x, std::string value) {
         while (y >= data.size()) {
             data.push_back(std::vector<std::string> {});
@@ -114,16 +106,16 @@ public:
     }
 
     bool inBounds(int y, int x) {
-        return (y >= data.size() || x >= data[y].size());
+        return !(y >= data.size() || x >= data[y].size());
     }
 
     std::string cellView(int y, int x) {
-        if ((inBounds(y, x)) && (mode != INSERT)) {
+        if (!(inBounds(y, x)) && (mode != INSERT)) {
             return repeatChar(' ', cell_width);
         }
         std::string text;
         if (mode == INSERT) {
-            text = ins_content;
+            text = ins_buf.content;
         } else {
             text = data[y][x];
         }
@@ -137,6 +129,7 @@ public:
         prev_x = sel_x;
         prev_y = sel_y;
         fits = std::floor((cols - offset_x)/ cell_width);
+        offset_x = std::to_string(scroll_y+cols-offset_y).length();
     }
 
     void arrow_right() {
@@ -174,29 +167,31 @@ public:
         }
     }
 
-    void ins_right() {
-        ins_cursor++;
-        if (ins_cursor > ins_content.length() - 1) {
-            ins_cursor = ins_content.length() - 1;
-        }
+    void resize() {
+        clear();
+        endwin();
+        refresh();
+        clear();
+        getmaxyx(stdscr, rows, cols);
+        redraw = true;
+        renderAll();
+        refresh();
     }
 
-    void ins_left() {
-        ins_cursor--;
-        if (ins_cursor < 0) {
-            ins_cursor = 0;
+    void modeToInsert() {
+        mode = INSERT;
+        if (inBounds(sel_y, sel_x)) {
+            ins_buf.content = data[sel_y][sel_x];
+            ins_buf.cursor = data[sel_y][sel_x].length();
+        } else {
+            ins_buf.content = "";
+            ins_buf.cursor = 0;
         }
-    }
-
-    void typeChar(char c) {
-        ins_content.insert(ins_content.begin() + ins_cursor, c);
-        ins_cursor++;
     }
 
     void confirmInsert() {
-        setCell(sel_y, sel_x, ins_content);
-        ins_content = "";
-        ins_cursor = 0; 
+        setCell(sel_y, sel_x, ins_buf.content);
+        ins_buf.reset(); 
         mode = NORMAL;
     }
 
@@ -204,13 +199,10 @@ public:
         if (keybinds[mode].count(ch)) {
             keybinds[mode][ch]();
         } else {
-            if (mode == INSERT) {
-                typeChar((char)ch);
+            if (mode == INSERT && (ch >= 32 && ch <= 127)) {
+                ins_buf.typeChar((char)ch);
             }
         }
-        // } else if (ch == 'f') {
-        //     setCell(sel_y, sel_x, "qweqqweq");
-        // }
     }
 
     void renderColNames() {
@@ -230,11 +222,18 @@ public:
     void renderStatus() {
         move(0, 0);
         clrtoeol();
-        printw("[Project 1]: {sheet1.csv}    (%s%d)", decToAZ(sel_x + 1).c_str(), sel_y);
+        attron(COLOR_ALT);
+        // printw("[Project 1]: {sheet1.csv}    (%s%d)", decToAZ(sel_x + 1).c_str(), sel_y);
+        printw("%s", "[Project 1]: ");
+        attron(COLOR_ALT_ALT);
+        printw("%s", "{sheet1.csv}");
+        attron(COLOR_NORMAL);
+        printw("    (%s%d)", decToAZ(sel_x + 1).c_str(), sel_y);
+
         move(1, 0);
         clrtoeol();
         if (mode == INSERT) {
-            addstr(ins_content.c_str());
+            addstr(ins_buf.content.c_str());
             return;
         } 
         if (sel_y >= data.size() || sel_x >= data[sel_y].size()) {
@@ -245,12 +244,11 @@ public:
 
     void renderRowNumbers() {
         attron(COLOR_SELECT);
-        int len = std::to_string(scroll_y+cols-offset_y).length();
         for (int i = 0; i < rows - offset_y; i++) {
             if (i + scroll_y == sel_y) {
                 attron(COLOR_NORMAL);
             }
-            mvprintw(i + offset_y, 0, "%s", pad_left(std::to_string(i+scroll_y), len).c_str());
+            mvprintw(i + offset_y, 0, "%s", pad_left(std::to_string(i+scroll_y), offset_x).c_str());
             attron(COLOR_SELECT);
         }
         attron(COLOR_NORMAL);
@@ -284,7 +282,7 @@ public:
         if (x == sel_x && y == sel_y) {
             attron(COLOR_NORMAL);
             if (mode == INSERT) {
-                move(y + offset_y - scroll_y, (x-scroll_x)*cell_width + offset_x + ins_cursor);
+                move(y + offset_y - scroll_y, (x-scroll_x)*cell_width + offset_x + ins_buf.cursor);
                 curs_set(1);
             } else curs_set(0);
         }

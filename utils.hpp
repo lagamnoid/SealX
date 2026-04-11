@@ -6,6 +6,9 @@
 #include <locale.h>
 
 
+const char FILL_CHAR = ' ';
+
+
 std::string decToAZ(int num) {
     std::string res;
     int rem;
@@ -43,6 +46,24 @@ std::string repeatString(const std::string& s, const int& n) {
 }
 
 
+std::string pad_right(const std::string& s, const int& len) {
+    return s + std::string(len - s.length(), FILL_CHAR);
+}
+
+
+std::string pad_left(const std::string& s, const int& len) {
+    return std::string(len - s.length(), FILL_CHAR) + s;
+}
+
+
+std::string pad_center(const std::string& s, int len) {
+    int p_total = len - s.length();
+    int p_left = p_total / 2;
+    int p_right = p_total - p_left;
+    return std::string(p_left, FILL_CHAR) + s + std::string(p_right, FILL_CHAR);
+}
+
+
 void init() {
     setlocale(LC_ALL, "");
     initscr();
@@ -54,13 +75,17 @@ void init() {
     curs_set(0);
     set_escdelay(10);
     init_pair(1, COLOR_WHITE, -1);
-    // init_pair(2, COLOR_BLACK, COLOR_WHITE);
     init_pair(2, COLOR_BLACK, COLOR_BLUE);
+    // init_pair(2, COLOR_BLACK, COLOR_MAGENTA);
+    // init_pair(2, COLOR_BLACK, COLOR_GREEN);
+    // init_pair(2, COLOR_BLACK, COLOR_YELLOW);
+    // init_pair(2, COLOR_BLACK, COLOR_WHITE);
     init_pair(3, COLOR_WHITE, COLOR_RED);
-    init_pair(4, COLOR_BLACK, COLOR_MAGENTA);
-    init_pair(5, COLOR_BLACK, COLOR_GREEN);
-    init_pair(6, COLOR_BLACK, COLOR_YELLOW);
+    init_pair(4, COLOR_MAGENTA, -1);
+    init_pair(5, COLOR_GREEN, -1);
+    init_pair(6, COLOR_YELLOW, -1);
     init_pair(7, COLOR_BLACK, COLOR_WHITE);
+
     refresh();
 }
 
