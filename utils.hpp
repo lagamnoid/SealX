@@ -17,8 +17,7 @@ bool isDigit(char ch) {
 
 bool isName(char ch) {
     return 65 <= ch && ch <= 90 ||
-           97 <= ch && ch <= 122 ||
-           ch == 95 ? true: false;
+           97 <= ch && ch <= 122 ? true: false;
 }
 
 

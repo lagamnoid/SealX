@@ -6,6 +6,7 @@
 #include <numeric>
 #include <unordered_map>
 #include <functional>
+#include <utility>
 #include "utils.hpp"
 #include "insert_buffer.hpp"
 #include "parser.hpp"
@@ -186,6 +187,8 @@ public:
 
     void modeToInsert() {
         mode = INSERT;
+        message = "";
+        parser.error = "";
         if (inBounds(sel_y, sel_x)) {
             ins_buf.content = data[sel_y][sel_x];
             ins_buf.cursor = data[sel_y][sel_x].length();
@@ -195,10 +198,46 @@ public:
         }
     }
 
+    void getYXfromIdent(const std::string ident, int &y, int &x) {
+        int pos = 0;
+
+        while (pos < ident.length() && isName(ident[pos])) {
+            pos++;
+        }
+
+        x = AZToDec(ident.substr(0, pos)) - 1;
+        int start = pos;
+        while (pos < ident.length() && isDigit(ident[pos])) {
+            pos++;
+        }
+        
+        if (pos != ident.length()) {
+            message = "Error: invalid cell address: " + ident;
+            x = -1;
+            return;
+        }
+        y = std::stoi(ident.substr(start, pos));
+    }
+
     void confirmInsert() {
-        if (ins_buf.content.size() && ins_buf.content[0] == '=') {
+        if (ins_buf.content.size() > 1 && ins_buf.content[0] == '=') {
             std::string expression = ins_buf.content.substr(1);
             auto tokens = parser.tokenize(expression);
+            for (Token& t: tokens) {
+                if (t.type == TokenType::IDENT) {
+                    int _y, _x;
+                    getYXfromIdent(t.value, _y, _x);
+                    if (_x == -1 || _y == -1) continue;
+                    if (inBounds(_y, _x)) {
+                        t.type = TokenType::NUMBER;
+                        message = data[_y][_x];
+                        t.value = data[_y][_x];
+                    } else {
+                        message = "Error: cell " + t.value + " is empty";
+                    }
+                    
+                }
+            }l;p 
             auto parsed = parser.parse(tokens);
             double res = parser.evaluate(parsed);
             if (parser.error.length()) {
@@ -246,18 +285,18 @@ public:
         attron(COLOR_ALT_ALT);
         printw("%s", "{sheet1.csv}");
         attron(COLOR_NORMAL);
-        printw("    (%s%d)", decToAZ(sel_x + 1).c_str(), sel_y);
+        printw("    (%s%d) -> ", decToAZ(sel_x + 1).c_str(), sel_y);
 
-        move(1, 0);
-        clrtoeol();
         if (mode == INSERT) {
             addstr(ins_buf.content.c_str());
             return;
-        } 
-        if (sel_y >= data.size() || sel_x >= data[sel_y].size()) {
-            return;
         }
-        addstr(data[sel_y][sel_x].c_str());
+        if (inBounds(sel_y, sel_x)) {
+            addstr(data[sel_y][sel_x].c_str());
+        }
+        move(1, 0);
+        clrtoeol();
+        addstr(message.c_str());
     }
 
     void renderRowNumbers() {

@@ -15,29 +15,29 @@ struct ExprFunction {
     std::function<double(const std::vector<double>&)> func;
 };
 
+enum class TokenType {
+    NUMBER,
+    OPERATOR,
+    LPAREN,
+    RPAREN,
+    FUNCTION,
+    COMMA,
+    IDENT
+};
+
+struct Token {
+    TokenType type;
+    std::string value;
+    
+    Token(TokenType t, std::string v) : type(t), value(std::move(v)) {}
+};
+
 
 class Parser {
 private:
     std::string expr;
     int pos;
     int length;
-
-    enum class TokenType {
-        NUMBER,
-        OPERATOR,
-        LPAREN,
-        RPAREN,
-        FUNCTION,
-        COMMA,
-        IDENT
-    };
-
-    struct Token {
-        TokenType type;
-        std::string value;
-        
-        Token(TokenType t, std::string v) : type(t), value(std::move(v)) {}
-    };
 
     std::unordered_map<std::string, int> PRIORITY = {
         {"+", 1}, {"-", 1},
@@ -79,7 +79,7 @@ private:
     Token readWord() {
         int start = pos;
         pos++;
-        while (pos < length && (isName(expr[pos]) || isDigit(expr[pos]))) {
+        while (pos < length && (isName(expr[pos]) || isDigit(expr[pos]) || expr[pos] == '_')) {
             pos++;
         }
         std::string word = expr.substr(start, pos - start);
@@ -87,7 +87,6 @@ private:
     }
 public:
     std::string error = "";
-
     Parser(std::unordered_map<std::string, ExprFunction>& fs) {funcs = fs;}
     std::vector<Token> tokenize(const std::string expression) {
         expr = expression;
@@ -100,7 +99,7 @@ public:
             if (ch == ' ') {pos++; continue;}
             else if (isDigit(ch)) {
                 tokens.push_back(readNumber());
-            } else if (isName(ch)) {
+            } else if (isName(ch) || expr[pos] == '_') {
                 tokens.push_back(readWord());            
             } else if (PRIORITY.count(std::string{ch})) {
                 tokens.push_back(Token(TokenType::OPERATOR, std::string{ch}));
