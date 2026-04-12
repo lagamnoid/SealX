@@ -207,15 +207,22 @@ std::vector<Token> parse(const std::vector<Token>& tokens) {
                     op_stack.push_back(t);
                     break;
             case TokenType::RPAREN:
-                    while (op_stack.size() && op_stack.back().value != "(") {
+                    while (op_stack.size() && op_stack.back().type != TokenType::LPAREN) {
                         rpn.push_back(op_stack.back());
                         op_stack.pop_back();
                     }
-                    if (op_stack.size() && op_stack.back().value == "(") {
+                    if (op_stack.size() && op_stack.back().type == TokenType::LPAREN) {
                         op_stack.pop_back();
+                        if (op_stack.size() && op_stack.back().type == TokenType::FUNCTION) {
+                            rpn.push_back(op_stack.back());
+                            op_stack.pop_back();
+                        }
                     } else {
                         std::cout << "Autism: parents mismatch\n";
                     }
+                break;
+            case TokenType::FUNCTION:
+                op_stack.push_back(t);
                 break;
         }
     }
@@ -228,29 +235,41 @@ std::vector<Token> parse(const std::vector<Token>& tokens) {
 
 double evaluate(const std::vector<Token> parsed) {
     std::vector<double> stack;
+    double res, n2, n1;
     for (const Token& el: parsed) {
-        if (el.type == TokenType::NUMBER) {
-            stack.push_back(std::stod(el.value));
-        } else if (el.type == TokenType::OPERATOR) {
-            double n2 = (double)stack.back();
-            stack.pop_back();
-            double n1 = (double)stack.back();
-            stack.pop_back();
-            double res;
-            if (el.value == "+") {
-                res = n1 + n2;
-            } else if (el.value == "-") {
-                res = n1 - n2;
-            } else if (el.value == "*") {
-                res = n1 * n2;
-            } else if (el.value == "/") {
-                res = n1 / n2;
-            }
-            stack.push_back(res);
+        switch (el.type) {
+            case TokenType::NUMBER:
+                stack.push_back(std::stod(el.value));
+                break;
+            case TokenType::OPERATOR:
+                n2 = (double)stack.back();
+                stack.pop_back();
+                n1 = (double)stack.back();
+                stack.pop_back();
+                if (el.value == "+") {
+                    res = n1 + n2;
+                } else if (el.value == "-") {
+                    res = n1 - n2;
+                } else if (el.value == "*") {
+                    res = n1 * n2;
+                } else if (el.value == "/") {
+                    res = n1 / n2;
+                }
+                stack.push_back(res);
+                break;
+            case TokenType::FUNCTION:
+                std::vector<double> args;
+                for (int i = 0; i < funcs[el.value].argc; i++) {
+                    args.push_back((double)stack.back());
+                    stack.pop_back();
+                }
+                res = funcs[el.value].func(args);
+                stack.push_back(res);
+                break;
         }
     }
     if (stack.size() != 1) {
-        std::cout << "Autism: stack length isn't 1 after evaluation\n";
+        std::cout << "Autism: stack length isn't 1 after evaluation: " << stack.size() << "\n";
         for (const auto& s : stack) {
             std::cout << s << "\n";
         }
@@ -305,39 +324,39 @@ std::string tokenTypeToString(TokenType type) {
 // }
 
 
-// int main() {
-//     Lexer lexer;
-//     std::string expression = "3 + 4.5 * sin(x)";
-//     // std::string expression = "1+5*(7-3)";
-//     try {
-//         auto tokens = lexer.tokenize(expression);
-//         std::cout << "Tokens:\n";
-//         for (const auto& token : tokens) {
-//             std::cout << tokenTypeToString(token.type) 
-//                      << " : '" << token.value << "'\n";
-//         }
-//         auto parsed = parse(tokens);
-//         std::cout << "Parsed:\n";
-//         for (const auto& p : parsed) {
-//             std::cout << tokenTypeToString(p.type) 
-//                      << " : '" << p.value << "'\n";
-//         }
-//         double result = evaluate(parsed);
-//         std::cout << "Result: " << result << "\n";
-//     } catch (const std::exception& e) {
-//         std::cerr << "Error: " << e.what() << std::endl;
-//     }
-    
-//     return 0;
-// }
 int main() {
     Lexer lexer;
-    auto tokens = lexer.tokenize("3 + 4.5 * sin(x)");
-    std::cout << "Tokens:\n";
-    for (const auto& token : tokens) {
-    std::cout << tokenTypeToString(token.type) 
-                << " : '" << token.value << "'\n";
+    std::string expression = "3 + 4.5 * sin(5)";
+    // std::string expression = "1+5*(7-3)";
+    try {
+        auto tokens = lexer.tokenize(expression);
+        std::cout << "Tokens:\n";
+        for (const auto& token : tokens) {
+            std::cout << tokenTypeToString(token.type) 
+                     << " : '" << token.value << "'\n";
+        }
+        auto parsed = parse(tokens);
+        std::cout << "Parsed:\n";
+        for (const auto& p : parsed) {
+            std::cout << tokenTypeToString(p.type) 
+                     << " : '" << p.value << "'\n";
+        }
+        double result = evaluate(parsed);
+        std::cout << "Result: " << result << "\n";
+    } catch (const std::exception& e) {
+        std::cerr << "Error: " << e.what() << std::endl;
     }
-    // std::cout << funcs["sin"].func(std::vector<double>{90});
+    
     return 0;
 }
+// int main() {
+//     Lexer lexer;
+//     auto tokens = lexer.tokenize("3 + 4.5 * sin(x)");
+//     std::cout << "Tokens:\n";
+//     for (const auto& token : tokens) {
+//     std::cout << tokenTypeToString(token.type) 
+//                 << " : '" << token.value << "'\n";
+//     }
+//     // std::cout << funcs["sin"].func(std::vector<double>{90});
+//     return 0;
+// }

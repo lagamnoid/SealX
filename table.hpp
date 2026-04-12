@@ -8,6 +8,7 @@
 #include <functional>
 #include "utils.hpp"
 #include "insert_buffer.hpp"
+#include "parser.hpp"
 
 
 const int MIN_WIDTH = 5;
@@ -31,6 +32,7 @@ enum Mode {
 
 class Table {
 private:
+    std::string message;
     std::vector<std::vector<std::string>> data = {{""}};
     int rows, cols;
     int sel_y = 0;
@@ -60,7 +62,7 @@ private:
                 {'i', [this]() {this->modeToInsert(); }},
                 {'I', [this]() {this->modeToInsert(); ins_buf.reset();}},
                 {27, []() {exit(); }},
-                {KEY_ENTER, [this]() {this->arrow_down(); }},
+                {10, [this]() {this->arrow_down(); }},
                 {'0', [this]() {this->sel_x = 0; arrow_left();}},
                 {'$', [this]() {this->sel_x = fits + scroll_x - 1; }},
                 {'#', [this]() {this->sel_y = 0; arrow_up(); }},
@@ -79,7 +81,7 @@ private:
                 {KEY_UP, [this]() {this->confirmInsert(); arrow_up(); }},
                 {KEY_DOWN, [this]() {this->confirmInsert(); arrow_down(); }},
                 {27, [this]() {this->confirmInsert(); }},
-                {KEY_ENTER, [this]() {this->confirmInsert(); }},
+                {10, [this]() {this->confirmInsert(); }},
                 {KEY_BACKSPACE, [this]() {this->ins_buf.deleteBefore(); }},
                 {KEY_DC, [this]() {this->ins_buf.deleteAfter(); }},
                 {KEY_ENTER, [this]() {this->confirmInsert(); }},
@@ -91,6 +93,10 @@ private:
             }
         }
     };
+    std::unordered_map<std::string, ExprFunction> funcs = {
+        {"sin", {1, [](const std::vector<double>& args) -> double {return std::sin(args[0]);}}}
+    };
+    Parser parser{funcs};
 public:
 
     Table() {getmaxyx(stdscr, rows, cols);}
@@ -190,7 +196,19 @@ public:
     }
 
     void confirmInsert() {
-        setCell(sel_y, sel_x, ins_buf.content);
+        if (ins_buf.content.size() && ins_buf.content[0] == '=') {
+            std::string expression = ins_buf.content.substr(1);
+            auto tokens = parser.tokenize(expression);
+            auto parsed = parser.parse(tokens);
+            double res = parser.evaluate(parsed);
+            if (parser.error.length()) {
+                message = parser.error;
+            } else {
+                setCell(sel_y, sel_x, std::to_string(res));
+            }
+        } else {
+            setCell(sel_y, sel_x, ins_buf.content);
+        }
         ins_buf.reset(); 
         mode = NORMAL;
     }

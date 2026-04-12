@@ -1,3 +1,4 @@
+#pragma once
 #include <string>
 #include <cmath>
 #include <algorithm>
@@ -19,7 +20,6 @@ bool isName(char ch) {
            97 <= ch && ch <= 122 ||
            ch == 95 ? true: false;
 }
-
 
 
 std::string decToAZ(int num) {
