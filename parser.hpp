@@ -7,6 +7,7 @@
 #include <functional>
 #include <cmath>
 #include "utils.hpp"
+#include <algorithm>
 
 
 struct ExprFunction {
@@ -108,7 +109,10 @@ public:
                 tokens.push_back(Token(TokenType::LPAREN, "("));
                 pos++;
             } else if (ch == ')') {
-                tokens.push_back(Token(TokenType::LPAREN, ")"));
+                tokens.push_back(Token(TokenType::RPAREN, ")"));
+                pos++;
+            } else if (ch == ',') {
+                tokens.push_back(Token(TokenType::COMMA, ","));
                 pos++;
             } else {
                 error = "Error: Invalid char at position " + std::to_string(pos);
@@ -158,6 +162,11 @@ public:
                 case TokenType::FUNCTION:
                     op_stack.push_back(t);
                     break;
+                case TokenType::COMMA:
+                    while (op_stack.size() && op_stack.back().type != TokenType::LPAREN) {
+                        rpn.push_back(op_stack.back());
+                        op_stack.pop_back();
+                    }
             }
         }
         while (op_stack.size()) {
@@ -166,7 +175,6 @@ public:
         }
         return rpn;
     }
-    
     
     double evaluate(const std::vector<Token> parsed) {
         std::vector<double> stack;
@@ -198,6 +206,7 @@ public:
                         args.push_back((double)stack.back());
                         stack.pop_back();
                     }
+                    std::reverse(args.begin(), args.end());
                     res = funcs[el.value].func(args);
                     stack.push_back(res);
                     break;
