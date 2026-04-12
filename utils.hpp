@@ -9,6 +9,19 @@
 const char FILL_CHAR = ' ';
 
 
+bool isDigit(char ch) {
+    return 48 <= ch && ch <= 57 ? true: false;
+}
+
+
+bool isName(char ch) {
+    return 65 <= ch && ch <= 90 ||
+           97 <= ch && ch <= 122 ||
+           ch == 95 ? true: false;
+}
+
+
+
 std::string decToAZ(int num) {
     std::string res;
     int rem;

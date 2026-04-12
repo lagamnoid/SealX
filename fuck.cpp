@@ -6,6 +6,9 @@
 #include <utility>
 #include <functional>
 #include <cmath>
+#include "utils.hpp"
+
+
 
 
 std::unordered_map<std::string, int> PRIORITY = {
@@ -13,7 +16,7 @@ std::unordered_map<std::string, int> PRIORITY = {
     {"*", 2}, {"/", 2},
     {"^", 3}
 };
-
+ 
 std::unordered_map<std::string, char> DIRECTION = {
     {"+", 'L'}, {"-", 'L'}, {"*", 'L'}, {"/", 'L'},
     {"^", 'R'}
@@ -58,60 +61,129 @@ struct TokenPattern {
     TokenPattern(TokenType t, const std::string& p): type(t), pattern(p) {}
 };
 
-
 class Lexer {
 private:
-    std::vector<TokenPattern> patterns;
-    
-public:
-    Lexer() {
-        patterns.emplace_back(TokenType::NUMBER,    R"(\d+(\.\d*)?([eE][+-]?\d+)?)");
-        patterns.emplace_back(TokenType::IDENT,     R"([a-zA-Z_][a-zA-Z0-9_]*)");
-        patterns.emplace_back(TokenType::OPERATOR,  R"([+\-*/^])");
-        patterns.emplace_back(TokenType::LPAREN,    R"(\()");
-        patterns.emplace_back(TokenType::RPAREN,    R"(\))");
-        patterns.emplace_back(TokenType::COMMA,     R"(,)");
-        patterns.emplace_back(TokenType::WHITESPACE, R"(\s+)");
-    }
-    
-    std::vector<Token> tokenize(const std::string& expr) {
-        std::vector<Token> tokens;
-        size_t pos = 0;
-        
-        while (pos < expr.length()) {
-            bool matched = false;
-            std::smatch match;
-            
-            for (const auto& pattern : patterns) {
-                std::string remaining = expr.substr(pos);
-                
-                if (std::regex_search(remaining, match, pattern.pattern,
-                                     std::regex_constants::match_continuous)) {
-                    std::string text = match.str();
-                    
-                    if (pattern.type != TokenType::WHITESPACE) {
-                        tokens.emplace_back(pattern.type, text);
-                    }
-                    
-                    pos += text.length();
-                    matched = true;
-                    break;
-                }
+    std::string expr;
+    int pos;
+    int length;
+    Token readNumber() {
+        int start = pos;
+        bool dot = false;
+
+        while (pos < length && isDigit(expr[pos])) {
+            pos++;
+        }
+        if (pos < length && expr[pos] == '.') {
+            if (dot) {
+                std::cout << "Autism: several dots in one number at " << pos << "\n";
             }
-            
-            if (!matched) {
-                throw std::runtime_error("Invalid character at position " + 
-                                       std::to_string(pos));
+            dot = true;
+            pos++;
+            while (pos < length && isDigit(expr[pos])) {
+                pos++;
             }
         }
-        for (auto t: tokens) {
-            if (t.type == TokenType::IDENT && funcs.count(t.value)) {
-                t.type = TokenType::FUNCTION;
+        std::string value = expr.substr(start, pos - start);
+        return Token(TokenType::NUMBER, value);
+    }
+    Token readWord() {
+        int start = pos;
+        pos++;
+        while (pos < length && (isName(expr[pos]) || isDigit(expr[pos]))) {
+            pos++;
+        }
+        std::string word = expr.substr(start, pos - start);
+        return Token(funcs.count(word) ? TokenType::FUNCTION: TokenType::IDENT, word);
+    }
+public:
+    Lexer() {}
+
+    std::vector<Token> tokenize(const std::string expression) {
+        expr = expression;
+        pos = 0;
+        length = expression.length();
+        std::vector<Token> tokens;
+        char ch;
+        while (pos < length) {
+            ch = expr[pos];
+            if (ch == ' ') {pos++; continue;}
+            else if (isDigit(ch)) {
+                tokens.push_back(readNumber());
+            } else if (isName(ch)) {
+                tokens.push_back(readWord());            
+            } else if (PRIORITY.count(std::string{ch})) {
+                tokens.push_back(Token(TokenType::OPERATOR, std::string{ch}));
+                pos++;
+            } else if (ch == '(') {
+                tokens.push_back(Token(TokenType::LPAREN, "("));
+                pos++;
+            } else if (ch == ')') {
+                tokens.push_back(Token(TokenType::LPAREN, ")"));
+                pos++;
+            } else {
+                std::cout << "Autism: invalid char at " << pos << "\n";
             }
         }
         return tokens;
     }
+
+
 };
+
+
+// class Lexer {
+// private:
+//     std::vector<TokenPattern> patterns;
+    
+// public:
+//     Lexer() {
+//         patterns.emplace_back(TokenType::NUMBER,    R"(\d+(\.\d*)?([eE][+-]?\d+)?)");
+//         patterns.emplace_back(TokenType::IDENT,     R"([a-zA-Z_][a-zA-Z0-9_]*)");
+//         patterns.emplace_back(TokenType::OPERATOR,  R"([+\-*/^])");
+//         patterns.emplace_back(TokenType::LPAREN,    R"(\()");
+//         patterns.emplace_back(TokenType::RPAREN,    R"(\))");
+//         patterns.emplace_back(TokenType::COMMA,     R"(,)");
+//         patterns.emplace_back(TokenType::WHITESPACE, R"(\s+)");
+//     }
+    
+//     std::vector<Token> tokenize(const std::string& expr) {
+//         std::vector<Token> tokens;
+//         size_t pos = 0;
+        
+//         while (pos < expr.length()) {
+//             bool matched = false;
+//             std::smatch match;
+            
+//             for (const auto& pattern : patterns) {
+//                 std::string remaining = expr.substr(pos);
+                
+//                 if (std::regex_search(remaining, match, pattern.pattern,
+//                                      std::regex_constants::match_continuous)) {
+//                     std::string text = match.str();
+                    
+//                     if (pattern.type != TokenType::WHITESPACE) {
+//                         tokens.emplace_back(pattern.type, text);
+//                     }
+                    
+//                     pos += text.length();
+//                     matched = true;
+//                     break;
+//                 }
+//             }
+            
+//             if (!matched) {
+//                 throw std::runtime_error("Invalid character at position " + 
+//                                        std::to_string(pos));
+//             }
+//         }
+//         for (auto t: tokens) {
+//             if (t.type == TokenType::IDENT && funcs.count(t.value)) {
+//                 t.type = TokenType::FUNCTION;
+//             }
+//         }
+//         return tokens;
+//     }
+// };
 
 std::vector<Token> parse(const std::vector<Token>& tokens) {
     std::vector<Token> rpn;
@@ -259,6 +331,13 @@ std::string tokenTypeToString(TokenType type) {
 //     return 0;
 // }
 int main() {
-    std::cout << funcs["sin"].func(std::vector<double>{90});
+    Lexer lexer;
+    auto tokens = lexer.tokenize("3 + 4.5 * sin(x)");
+    std::cout << "Tokens:\n";
+    for (const auto& token : tokens) {
+    std::cout << tokenTypeToString(token.type) 
+                << " : '" << token.value << "'\n";
+    }
+    // std::cout << funcs["sin"].func(std::vector<double>{90});
     return 0;
 }
