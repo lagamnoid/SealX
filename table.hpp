@@ -5,6 +5,7 @@
 #include <cmath>
 #include <numeric>
 #include <unordered_map>
+#include <map>
 #include <functional>
 #include <utility>
 #include "utils.hpp"
@@ -35,6 +36,9 @@ class Table {
 private:
     std::string message;
     std::vector<std::vector<std::string>> data = {{""}};
+    std::vector<int> widths = {10, 15, 20, 15, 10, 20, 10, 10, 15, 20, 15, 10, 20, 10};
+    std::map<std::pair<int, int>, std::string> expressions;
+    // std::vector<int> widths = {10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10};
     int rows, cols;
     int sel_y = 0;
     int sel_x = 0;
@@ -61,14 +65,15 @@ private:
                 {'k', [this]() {this->arrow_up(); }},
                 {'j', [this]() {this->arrow_down(); }},
                 {'i', [this]() {this->modeToInsert(); }},
-                {'I', [this]() {this->modeToInsert(); ins_buf.reset();}},
+                {'I', [this]() {this->modeToInsert(); ins_buf.reset(); }},
                 {27, []() {exit(); }},
                 {10, [this]() {this->arrow_down(); }},
-                {'0', [this]() {this->sel_x = 0; arrow_left();}},
+                {'\t', [this]() {this->arrow_right(); }},
+                {'0', [this]() {this->sel_x = 0; arrow_left(); }},
                 {'$', [this]() {this->sel_x = fits + scroll_x - 1; }},
                 {'#', [this]() {this->sel_y = 0; arrow_up(); }},
-                {'|', [this]() {this->mode = INSERT; }},
-                {'|', [this]() {this->mode = INSERT; }},
+                {'@', [this]() {this->sel_y = rows - offset_y - 1; }},
+                {'+', [this]() {this->expandExpression(); }},
                 {'|', [this]() {this->mode = INSERT; }},
                 {'|', [this]() {this->mode = INSERT; }},
                 {'|', [this]() {this->mode = INSERT; }}
@@ -86,7 +91,7 @@ private:
                 {KEY_BACKSPACE, [this]() {this->ins_buf.deleteBefore(); }},
                 {KEY_DC, [this]() {this->ins_buf.deleteAfter(); }},
                 {KEY_ENTER, [this]() {this->confirmInsert(); }},
-                {'|', [this]() {this->mode = INSERT; }},
+                {'\t', [this]() {this->confirmInsert(); arrow_right(); }},
                 {'|', [this]() {this->mode = INSERT; }},
                 {'|', [this]() {this->mode = INSERT; }},
                 {'|', [this]() {this->mode = INSERT; }},
@@ -116,9 +121,17 @@ public:
         return !(y >= data.size() || x >= data[y].size());
     }
 
+    int widthOf(int x) {
+        if (x >= widths.size()) {
+            return cell_width;
+        } else {
+            return widths[x];
+        }
+    }
+    
     std::string cellView(int y, int x) {
         if (!(inBounds(y, x)) && (mode != INSERT)) {
-            return repeatChar(' ', cell_width);
+            return repeatChar(' ', widthOf(x));
         }
         std::string text;
         if (mode == INSERT) {
@@ -126,17 +139,26 @@ public:
         } else {
             text = data[y][x];
         }
-        if (text.length() > cell_width) {
-            return repeatChar('.', cell_width);
+        if (text.length() > widthOf(x)) {
+            return repeatChar('.', widthOf(x));
         }
-        return pad_right(text, cell_width);
+        return pad_right(text, widthOf(x));
     }
 
     void update() {
         prev_x = sel_x;
         prev_y = sel_y;
-        fits = std::floor((cols - offset_x)/ cell_width);
+        // fits = std::floor((cols - offset_x)/ cell_width);
         offset_x = std::to_string(scroll_y+cols-offset_y).length();
+        int i = 0;
+        int sum = 0;
+        while (sum < cols - offset_x) {
+            sum += widthOf(i + scroll_x);
+            i++;
+        }
+        sum -= widthOf(i + scroll_x);
+        i--;
+        fits = i;
     }
 
     void arrow_right() {
@@ -198,7 +220,7 @@ public:
         }
     }
 
-    void getYXfromIdent(const std::string ident, int &y, int &x) {
+    void getYXfromIdent(const std::string ident, int& y, int& x) {
         int pos = 0;
 
         while (pos < ident.length() && isName(ident[pos])) {
@@ -206,6 +228,10 @@ public:
         }
 
         x = AZToDec(ident.substr(0, pos)) - 1;
+        if (pos == ident.length()) {
+            y = -1;
+            return;
+        }
         int start = pos;
         while (pos < ident.length() && isDigit(ident[pos])) {
             pos++;
@@ -223,11 +249,14 @@ public:
         if (ins_buf.content.size() > 1 && ins_buf.content[0] == '=') {
             std::string expression = ins_buf.content.substr(1);
             auto tokens = parser.tokenize(expression);
+            int _y, _x;
             for (Token& t: tokens) {
                 if (t.type == TokenType::IDENT) {
-                    int _y, _x;
                     getYXfromIdent(t.value, _y, _x);
-                    if (_x == -1 || _y == -1) continue;
+                    if (_y == -1 && _x == -1) continue;
+                    if (_y == -1) {
+                        _y = sel_y;
+                    }
                     if (inBounds(_y, _x)) {
                         t.type = TokenType::NUMBER;
                         message = data[_y][_x];
@@ -235,21 +264,25 @@ public:
                     } else {
                         message = "Error: cell " + t.value + " is empty";
                     }
-                    
                 }
-            }l;p 
+            }   
             auto parsed = parser.parse(tokens);
             double res = parser.evaluate(parsed);
             if (parser.error.length()) {
                 message = parser.error;
             } else {
-                setCell(sel_y, sel_x, std::to_string(res));
+                expressions[{sel_y, sel_x}] = ins_buf.content;
+                setCell(sel_y, sel_x, normalizeNumber(std::to_string(res)));
             }
         } else {
             setCell(sel_y, sel_x, ins_buf.content);
         }
         ins_buf.reset(); 
         mode = NORMAL;
+    }
+
+    void expandExpression() {
+
     }
 
     void readInput(int ch) {
@@ -270,7 +303,7 @@ public:
             if (i + scroll_x == sel_x) {
                 attron(COLOR_NORMAL);
             }
-            addstr((pad_center(decToAZ(i + 1 + scroll_x), cell_width)).c_str());
+            addstr((pad_center(decToAZ(i + 1 + scroll_x), widthOf(i + scroll_x))).c_str());
             attron(COLOR_SELECT);
         }
         attron(COLOR_NORMAL);
@@ -289,10 +322,11 @@ public:
 
         if (mode == INSERT) {
             addstr(ins_buf.content.c_str());
-            return;
-        }
-        if (inBounds(sel_y, sel_x)) {
+        } else if (inBounds(sel_y, sel_x)) {
             addstr(data[sel_y][sel_x].c_str());
+        }
+        if (expressions.count({sel_y, sel_x})) {
+            printw("    [%s]", expressions[{sel_y, sel_x}].c_str());
         }
         move(1, 0);
         clrtoeol();
@@ -319,6 +353,7 @@ public:
 
     void render() {
         if (redraw) {
+            update();
             renderAll();
             redraw = false;
             return;
@@ -328,18 +363,29 @@ public:
         renderCell(prev_y, prev_x);
     }
 
+    int cellPos(int x) {
+        // return 20;
+        int loh = 0;
+        for (int i = 0; i < x; i++) {
+            loh += widthOf(i);
+        }
+        return loh;
+    }
+
     void renderCell(int y, int x) {
-        if (x - scroll_x >= fits || x < scroll_x)return;
+        if (x - scroll_x >= fits || x < scroll_x) return;
 
         if (x == sel_x && y == sel_y) {
             attron(COLOR_SELECT);
         }
-        move(y + offset_y - scroll_y, (x-scroll_x)*cell_width + offset_x);
+        move(y + offset_y - scroll_y, cellPos(x) - cellPos(scroll_x) + offset_x);
         addstr(cellView(y, x).c_str());
+        // addstr(repeatChar(' ', widths[x + scroll_x]).c_str());
         if (x == sel_x && y == sel_y) {
             attron(COLOR_NORMAL);
             if (mode == INSERT) {
-                move(y + offset_y - scroll_y, (x-scroll_x)*cell_width + offset_x + ins_buf.cursor);
+                int rel_c_pos = ins_buf.cursor <= widthOf(x) ? ins_buf.cursor: widthOf(x);
+                move(y + offset_y - scroll_y, cellPos(x) - cellPos(scroll_x) + offset_x + rel_c_pos);
                 curs_set(1);
             } else curs_set(0);
         }

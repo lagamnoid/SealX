@@ -1,6 +1,8 @@
 #include <string>
 #include <vector>
 #include "parser.hpp"
+#include "utils.hpp"
+
 
 void getYXfromIdent(const std::string ident, int &y, int &x) {
     int pos = 0;
@@ -20,6 +22,15 @@ void getYXfromIdent(const std::string ident, int &y, int &x) {
         return;
     }
     y = std::stoi(ident.substr(start, pos));
+}
+
+int cellPos(int x, const std::vector<int> widths) {
+    // return 20;
+    int loh;
+    for (int i = 0; i < x; i++) {
+        loh += widths[i];
+    }
+    return loh;
 }
 
 int main() {
@@ -53,9 +64,18 @@ int main() {
     // } else {
     //     std::cout << res << "\n";
     // }
+    // return 0;
 
-    int _y, _x;
-    getYXfromIdent("B6", _y, _x);
-    std::cout << _y << " " << _x << "\n";
+    // int _y, _x;
+    // getYXfromIdent("B6", _y, _x);
+    // std::cout << _y << " " << _x << "\n";
+    // return 0;
+
+    // std::string a = "0.01000";
+    // std::cout << normalizeNumber(a) << "\n";
+    // return 0;
+    std::vector<int> widths = {10, 15, 20, 10};
+    std::cout << cellPos(2, widths);
+
     return 0;
 }

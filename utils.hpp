@@ -21,6 +21,23 @@ bool isName(char ch) {
 }
 
 
+std::string normalizeNumber(const std::string& s) {
+    if (s.empty()) return s;
+
+    size_t pp = s.find('.');
+    if (pp == std::string::npos) return s;
+    
+    size_t pos = s.length() - 1;
+    while (pos > pp && s[pos] == '0') {
+        pos--;
+    }
+    if (pos == pp) {
+        return s.substr(0, pp);
+    }
+    return s.substr(0, pos + 1);
+}
+
+
 std::string decToAZ(int num) {
     std::string res;
     int rem;
