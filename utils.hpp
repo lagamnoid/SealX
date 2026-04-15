@@ -5,9 +5,36 @@
 #include <ncurses.h>
 #include <stdlib.h>
 #include <locale.h>
+#include <fstream>
 
 
 const char FILL_CHAR = ' ';
+
+
+std::vector<std::string> parseLine(const std::string& line) {
+    int pos = 0;
+    std::string temp = "";
+    std::vector<std::string> res;
+    while (pos < line.length()) {
+        if (line[pos] == ';') {
+            res.push_back(temp);
+            temp = "";
+        } else {
+            temp += line[pos];
+        }
+        pos++;
+    }
+    return res;
+}
+
+
+void loadCSV(const std::string& filename, std::vector<std::vector<std::string>>& data) {
+    std::ifstream file(filename);
+    std::string line;
+    while (std::getline(file, line)) {
+        data.push_back(parseLine(line));
+    }
+}
 
 
 bool isDigit(char ch) {

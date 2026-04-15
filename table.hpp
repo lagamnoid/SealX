@@ -14,6 +14,7 @@
 
 
 const int MIN_WIDTH = 5;
+const int MAX_WIDTH = 30;
 const int cell_width = 10;
 const auto COLOR_NORMAL = COLOR_PAIR(1);
 const auto COLOR_SELECT = COLOR_PAIR(2);
@@ -36,7 +37,8 @@ class Table {
 private:
     std::string message;
     std::vector<std::vector<std::string>> data = {{""}};
-    std::vector<int> widths = {10, 15, 20, 15, 10, 20, 10, 10, 15, 20, 15, 10, 20, 10};
+    // std::vector<int> widths = {10, 15, 20, 15, 10, 20, 10, 10, 15, 20, 15, 10, 20, 10};
+    std::vector<int> widths;
     std::map<std::pair<int, int>, std::string> expressions;
     // std::vector<int> widths = {10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10};
     int rows, cols;
@@ -74,8 +76,8 @@ private:
                 {'#', [this]() {this->sel_y = 0; arrow_up(); }},
                 {'@', [this]() {this->sel_y = rows - offset_y - 1; }},
                 {'+', [this]() {this->expandExpression(); }},
-                {'|', [this]() {this->mode = INSERT; }},
-                {'|', [this]() {this->mode = INSERT; }},
+                {'[', [this]() {this->decWidth(sel_x); redraw = true; }},
+                {']', [this]() {this->incWidth(sel_x); redraw = true; }},
                 {'|', [this]() {this->mode = INSERT; }}
             }
         },
@@ -161,21 +163,13 @@ public:
         fits = i;
     }
 
-    void arrow_right() {
-        sel_x++;
-    }
+    void arrow_right() {sel_x++;}
 
-    void arrow_left() {
-        if (sel_x > 0) sel_x--;
-    }
+    void arrow_left() {if (sel_x > 0) sel_x--;}
 
-    void arrow_up() {
-        if (sel_y > 0) sel_y--;
-    }
+    void arrow_up() {if (sel_y > 0) sel_y--;}
 
-    void arrow_down() {
-        sel_y++;
-    }
+    void arrow_down() {sel_y++;}
 
     void updateScroll() {
         if (sel_x - scroll_x >= fits) {
@@ -212,8 +206,13 @@ public:
         message = "";
         parser.error = "";
         if (inBounds(sel_y, sel_x)) {
-            ins_buf.content = data[sel_y][sel_x];
-            ins_buf.cursor = data[sel_y][sel_x].length();
+            if (expressions.count({sel_y, sel_x})) {
+                ins_buf.content = expressions[{sel_y, sel_x}];
+                ins_buf.cursor = ins_buf.content.length();
+            } else {
+                ins_buf.content = data[sel_y][sel_x];
+                ins_buf.cursor = ins_buf.content.length();
+            }
         } else {
             ins_buf.content = "";
             ins_buf.cursor = 0;
@@ -238,7 +237,7 @@ public:
         }
         
         if (pos != ident.length()) {
-            message = "Error: invalid cell address: " + ident;
+            parser.error = "Error: invalid cell address: " + ident;
             x = -1;
             return;
         }
@@ -257,12 +256,12 @@ public:
                     if (_y == -1) {
                         _y = sel_y;
                     }
-                    if (inBounds(_y, _x)) {
+                    if (inBounds(_y, _x) && data[_y][_x] != "") {
                         t.type = TokenType::NUMBER;
                         message = data[_y][_x];
                         t.value = data[_y][_x];
                     } else {
-                        message = "Error: cell " + t.value + " is empty";
+                        parser.error = "Error: cell " + t.value + " is empty";
                     }
                 }
             }   
@@ -282,7 +281,32 @@ public:
     }
 
     void expandExpression() {
+        std::string expr = expressions[{sel_y, sel_x}];
+        // while (inBounds(sel_y, sel_x)) {
+        //     sel_y++;
+        //     ins_buf.content = expr;
+        //     confirmInsert();
+        // }
+        for (int i = 0; i < 3; i++) {
+            sel_y++;
+            ins_buf.content = expr;
+            confirmInsert();
+        }
+        redraw = true;
+    }
 
+    void incWidth(int x) {
+        while (x >= widths.size()) {
+            widths.push_back(cell_width);
+        }
+        if (widths[x] < MAX_WIDTH) widths[x]++;
+    }
+
+    void decWidth(int x) {
+        while (x >= widths.size()) {
+            widths.push_back(cell_width);
+        }
+        if (widths[x] > MIN_WIDTH) widths[x]--;
     }
 
     void readInput(int ch) {
