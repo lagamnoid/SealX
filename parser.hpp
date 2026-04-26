@@ -181,7 +181,13 @@ public:
         for (const Token& el: parsed) {
             switch (el.type) {
                 case TokenType::NUMBER:
-                    stack.push_back(std::stod(el.value));
+                    try {
+                        stack.push_back(std::stod(el.value));
+                    }
+                    catch (const std::invalid_argument&) {
+                        error = "Invalid value: " + el.value;
+                        return 0.0;
+                    }
                     break;
                 case TokenType::OPERATOR:
                     n2 = (double)stack.back();

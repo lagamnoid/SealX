@@ -36,11 +36,4 @@ public:
         content = "";
         cursor = 0;
     }
-
-
-
-
-
-
 };
-

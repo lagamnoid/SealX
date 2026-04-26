@@ -34,8 +34,41 @@ void loadCSV(const std::string& filename, std::vector<std::vector<std::string>>&
     while (std::getline(file, line)) {
         data.push_back(parseLine(line));
     }
+    file.close();
 }
 
+
+void saveCSV(const std::string& filename, std::vector<std::vector<std::string>>& data) {
+    std::ofstream file(filename);
+    std::string line;
+    for (const auto& row: data) {
+        line = "";
+        for (const auto& el: row) {
+            line += el + ";";
+        }
+        file << line << "\n";
+    }
+    file.close();
+}
+
+std::vector<std::string> split(std::string str, char sep) {
+    std::vector<std::string> res = {};
+    int i = 0;
+    std::string s = "";
+    while (i < str.length()) {
+        if (str[i] != sep) {
+            s += str[i];
+        } else {
+            res.push_back(s);
+            s = "";
+        }
+        i++;
+    }
+    if (s != "") {
+        res.push_back(s);
+    }
+    return res;
+}
 
 bool isDigit(char ch) {
     return 48 <= ch && ch <= 57 ? true: false;

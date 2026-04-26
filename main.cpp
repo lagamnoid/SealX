@@ -57,15 +57,15 @@ int main() {
     table.setCell(13, 1, "eeeee");
     table.setCell(14, 1, "eeeee");
     clear();
-    table.update();
+    table.updateBefore();
     table.renderAll();
     refresh();
     // while ((ch = getch()) != 27) {
     while (1) {
         ch = getch();
-        table.update();
+        table.updateBefore();
         table.readInput(ch);
-        table.updateScroll();
+        table.updateAfter();
         table.render();
         refresh();
     }

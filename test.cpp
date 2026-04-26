@@ -76,13 +76,16 @@ int main() {
     // return 0;
     // std::vector<int> widths = {10, 15, 20, 10};
     // std::cout << cellPos(2, widths);
-    std::vector<std::vector<std::string>> data;
-    loadCSV("loh.csv", data);
-    for (auto& el: data) {
-        for (auto& el2: el) {
-            std::cout << el2 << " ";
-        }
-        std::cout << "\n";
-    }
+    // std::vector<std::vector<std::string>> data;
+    // loadCSV("loh.csv", data);
+    // for (auto& el: data) {
+    //     for (auto& el2: el) {
+    //         std::cout << el2 << " ";
+    //     }
+    //     std::cout << "\n";
+    // }
+    // return 0;
+    std::vector<std::vector<std::string>> data = {{"hello", "lohman","autismus"}, {"abobusina", "lag", "lagamnoid", "horse"}};
+    saveCSV("loh.csv", data);
     return 0;
 }
