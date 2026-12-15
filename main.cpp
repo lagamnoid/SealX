@@ -25,37 +25,25 @@
 
 
 #include <locale.h>
+#include <string>
+#include <vector>
 #include <ncursesw/curses.h>
 #include "table.hpp"
+#include <fstream>
 
 
-int main() {
+int main(int argc, char* argv[]) {
     init();
 
     int ch;
     refresh();
 
     Table table;
-    table.setCell(0, 0, "hhh");
-    table.setCell(0, 1, "as");
-    table.setCell(0, 2, "4545");
-    table.setCell(0, 5, "frfrfrf");
-    table.setCell(0, 10, "herdllo");
-    table.setCell(1, 0, "123");
-    table.setCell(1, 1, "eeeee");
-    table.setCell(2, 1, "eeeee");
-    table.setCell(3, 1, "eeeee");
-    table.setCell(4, 1, "eeeee");
-    table.setCell(5, 1, "eeeee");
-    table.setCell(6, 1, "eeeee");
-    table.setCell(7, 1, "eeeee");
-    table.setCell(8, 1, "eeeee");
-    table.setCell(9, 1, "eeeee");
-    table.setCell(10, 1, "eeeee");
-    table.setCell(11, 1, "eeeee");
-    table.setCell(12, 1, "eeeee");
-    table.setCell(13, 1, "eeeee");
-    table.setCell(14, 1, "eeeee");
+    if (argc == 2) {
+        std::string filename(argv[1]);
+        std::vector<std::string> args = {"lohmanoid", filename};
+        table.load(args);
+    }
     clear();
     table.updateBefore();
     table.renderAll();

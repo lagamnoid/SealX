@@ -29,6 +29,7 @@ std::vector<std::string> parseLine(const std::string& line) {
 
 
 void loadCSV(const std::string& filename, std::vector<std::vector<std::string>>& data) {
+    data.clear();
     std::ifstream file(filename);
     std::string line;
     while (std::getline(file, line)) {
@@ -174,6 +175,7 @@ void init() {
     init_pair(5, COLOR_GREEN, -1);
     init_pair(6, COLOR_YELLOW, -1);
     init_pair(7, COLOR_BLACK, COLOR_WHITE);
+    init_pair(8, COLOR_BLACK, COLOR_GREEN);
 
     refresh();
 }

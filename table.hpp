@@ -1,4 +1,4 @@
-#pragma once
+ #pragma once
 #include <ncursesw/curses.h>
 #include <string>
 #include <vector>
@@ -69,8 +69,8 @@ private:
                 {'k', [this]() {this->pointer.up(); }},
                 {'j', [this]() {this->pointer.down(); }},
                 {'i', [this]() {this->modeToInsert(); }},
-                {'I', [this]() {this->modeToInsert(); ins_buf.reset(); }},
-                {27, []() {exit(); }},
+                {'I', [this]() {this->modeToInsert(); if (expressions.count({pointer.y, pointer.x})) expressions.erase({pointer.y, pointer.x}); ins_buf.reset(); }},
+                // {27, []() {exit(); }},
                 {10, [this]() {this->pointer.down(); }},
                 {'\t', [this]() {this->pointer.right(); }},
                 {'0', [this]() {this->pointer.x = 0; pointer.left(); }},
@@ -124,13 +124,18 @@ private:
     };
     std::unordered_map<std::string, std::function<void(const std::vector<std::string>&)>> commands = {
         {":q", [](const std::vector<std::string>& args) {exit(); }},
-        {":c", [](const std::vector<std::string>& args) {exit(); }},
+        {":q!", [](const std::vector<std::string>& args) {exit(); }},
         {":echo", [this](const std::vector<std::string>& args) {this->echo(args.at(1)); }},
         {":w", [this](const std::vector<std::string>& args) {this->write(args); }},
-        {":o", [this](const std::vector<std::string>& args) {loadCSV(args.at(1), this->data); }},
+        {":e", [this](const std::vector<std::string>& args) {this->load(args); }},
+        {":wq", [this](const std::vector<std::string>& args) {this->write(args); exit(); }},
     };
     std::unordered_map<std::string, ExprFunction> funcs = {
-        {"sin", {1, [](const std::vector<double>& args) -> double {return std::sin(args[0]);}}}
+        {"sin", {1, [](const std::vector<double>& args) -> double {return std::sin(args[0]); }}},
+        {"cos", {1, [](const std::vector<double>& args) -> double {return std::cos(args[0]); }}},
+        {"tan", {1, [](const std::vector<double>& args) -> double {return std::tan(args[0]); }}},
+        {"max", {2, [](const std::vector<double>& args) -> double {return std::max(args[0], args[1]); }}},
+        {"min", {3, [](const std::vector<double>& args) -> double {return std::min(args[0], args[1]); }}}
     };
     Parser parser{funcs};
 public:
@@ -367,6 +372,17 @@ public:
             saveCSV(args.at(1), data);
             echo("Saved as " + args.at(1));
         }
+    }
+
+    void load(const std::vector<std::string>& args) {
+        if (args.size() != 2) {
+            raise("Error: invalid arguments");
+            return;
+        }
+        loadCSV(args.at(1), data);
+        filename = args.at(1);
+        redraw = true;
+        echo("Editing " + args.at(1));
     }
 
     void incWidth(int x) {
